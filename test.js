@@ -22,9 +22,9 @@ function setup() {
   createCanvas(400, 600);
   console.log("Game started!");
 
-  platforms.push(new Platform(150, 480, 100, 10));
-  platforms.push(new Platform(240, 365, 100, 10));
-  platforms.push(new Platform(100, 250, 100, 10));
+  platforms.push(new Platform(150, 480, 100, 10, "normal"));
+  platforms.push(new Platform(240, 365, 100, 10, "moving"));
+  platforms.push(new Platform(100, 250, 100, 10, "breaking"));
 }
 
 function draw() {
@@ -104,6 +104,7 @@ function playerGravity() {
 
 function normalPlatform() {
   for (let i = 0; i < platforms.length; i++) {
+    platforms[i].update();
     platforms[i].display();
   }
 }
@@ -132,6 +133,10 @@ function platformCollision() {
       // move= autojump
       if (isMoving === true) {
         velocityY = jumpForce;
+
+        if (platforms[i].type === "breaking") {
+          platforms.splice(i, 1);
+        }
       } else {
         velocityY = 0;
       }
@@ -142,17 +147,50 @@ function platformCollision() {
 }
 
 class Platform {
-  constructor(x, y, w, h) {
+  constructor(x, y, w, h, type) {
     this.x = x;
     this.y = y;
     this.w = w;
     this.h = h;
+
+    this.type = type;
+    this.speed = 2;
   }
 
   display() {
     noStroke();
-    fill(255);
+
+    if (this.type === "moving") {
+      fill(174, 118, 237);
+    } else if (this.type === "breaking") {
+      fill(130);
+    } else {
+      fill(255);
+    }
 
     rect(this.x, this.y, this.w, this.h);
+    if (this.type === "breaking") {
+      stroke(40);
+      strokeWeight(2);
+
+      line(this.x + 20, this.y, this.x + 25, this.y + 5);
+
+      line(this.x + 25, this.y + 5, this.x + 22, this.y + this.h);
+    }
+  }
+  update() {
+    if (this.type === "moving") {
+      this.x += this.speed;
+
+      if (this.x <= frameMargin) {
+        this.x = frameMargin;
+        this.speed = 2;
+      }
+
+      if (this.x >= width - frameMargin - this.w) {
+        this.x = width - frameMargin - this.w;
+        this.speed = -2;
+      }
+    }
   }
 }
