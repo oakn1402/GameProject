@@ -4,22 +4,27 @@ let playerSize = 30;
 let previousPlayerY = playerY;
 
 let playerSpeed = 8;
+//frame
 let frameMargin = 20;
 let frameTop = 80;
 let frameBottom = 80;
 
+// player control
 let velocityY = 0;
 let gravity = 0.4;
 let jumpForce = -12;
+let isMoving = false;
 
-//platform
-let platformX = 150;
-let platformY = 480;
-let platformWidth = 100;
-let platformHeight = 10;
+// Platform data
+let platforms = [];
 
 function setup() {
   createCanvas(400, 600);
+  console.log("Game started!");
+
+  platforms.push(new Platform(150, 480, 100, 10));
+  platforms.push(new Platform(240, 365, 100, 10));
+  platforms.push(new Platform(100, 250, 100, 10));
 }
 
 function draw() {
@@ -30,14 +35,15 @@ function draw() {
   gameFrame();
   //platform
   normalPlatform();
-  platformCollision();
 
   // player control
   playerMovement();
   playerBoundary();
-
   //gravity
   playerGravity();
+
+  //check collision
+  platformCollision();
 
   //draw player
   character();
@@ -52,6 +58,7 @@ function character() {
 
 function playerMovement() {
   isMoving = false;
+
   //AD <> movement
   if (keyIsDown(65) || keyIsDown(LEFT_ARROW)) {
     playerX -= playerSpeed;
@@ -84,7 +91,7 @@ function gameFrame() {
     frameTop,
     width - frameMargin * 2,
     height - frameTop - frameBottom,
-    8,
+    8
   );
 }
 
@@ -96,10 +103,9 @@ function playerGravity() {
 }
 
 function normalPlatform() {
-  noStroke();
-  fill(255);
-
-  rect(platformX, platformY, platformWidth, platformHeight);
+  for (let i = 0; i < platforms.length; i++) {
+    platforms[i].display();
+  }
 }
 
 function platformCollision() {
@@ -108,21 +114,45 @@ function platformCollision() {
   let playerBottom = playerY + playerSize / 2;
 
   let previousBottom = previousPlayerY + playerSize / 2;
-  let platformRight = platformX + platformWidth;
 
-  if (
-    velocityY > 0 &&
-    playerRight > platformX &&
-    playerLeft < platformRight &&
-    previousBottom <= platformY &&
-    playerBottom >= platformY
-  ) {
-    playerY = platformY - playerSize / 2;
-    velocityY = jumpForce;
-    if (isMoving === true) {
-      velocityY = jumpForce;
-    } else {
-      velocityY = 0;
+  for (let i = 0; i < platforms.length; i++) {
+    let platformX = platforms[i].x;
+    let platformY = platforms[i].y;
+    let platformRight = platformX + platforms[i].w;
+
+    if (
+      velocityY > 0 &&
+      playerRight > platformX &&
+      playerLeft < platformRight &&
+      previousBottom <= platformY &&
+      playerBottom >= platformY
+    ) {
+      playerY = platformY - playerSize / 2;
+
+      // move= autojump
+      if (isMoving === true) {
+        velocityY = jumpForce;
+      } else {
+        velocityY = 0;
+      }
+
+      break;
     }
+  }
+}
+
+class Platform {
+  constructor(x, y, w, h) {
+    this.x = x;
+    this.y = y;
+    this.w = w;
+    this.h = h;
+  }
+
+  display() {
+    noStroke();
+    fill(255);
+
+    rect(this.x, this.y, this.w, this.h);
   }
 }
