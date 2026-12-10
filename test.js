@@ -18,21 +18,49 @@ let isMoving = false;
 // Platform data
 let platforms = [];
 
+// Scrolling
+let scrollThreshold = 220;
+let highestPlatformY = 480;
+
+// Score
+let score = 0;
+
+// Boss HP
+let bossMaxHP = 100;
+let bossHP = bossMaxHP;
+let stageStartScore = 0;
+let damageRate = 10;
+
+let currentStage = 1;
+let stageHP = [100, 150, 200];
+
+/////////////////////////////////////////////////////////////
 function setup() {
   createCanvas(400, 600);
   console.log("Game started!");
 
+  // Starting platform
   platforms.push(new Platform(150, 480, 100, 10, "normal"));
-  platforms.push(new Platform(240, 365, 100, 10, "moving"));
-  platforms.push(new Platform(100, 250, 100, 10, "breaking"));
+
+  // Random platforms
+  let y = 480;
+  for (let i = 0; i < 3; i++) {
+    y -= random(90, 110);
+
+    generatePlatform(y);
+  }
 }
 
+/////////////////////////////////////////////////////////////////
 function draw() {
   // background color
   background(0);
 
   // frame(Margin)
   gameFrame();
+
+  // Update platforms
+  updatePlatforms();
   //platform
   normalPlatform();
 
@@ -44,11 +72,19 @@ function draw() {
 
   //check collision
   platformCollision();
+  //scrolling
+  verticalScrolling();
 
   //draw player
   character();
-}
 
+  //score
+  displayScore();
+  updateBossHP();
+  displayHPBar();
+  stageTransition();
+}
+/////////////////////////////////////////////////////////////
 function character() {
   noStroke();
   fill(255, 0, 0);
@@ -102,10 +138,30 @@ function playerGravity() {
   playerY += velocityY;
 }
 
-function normalPlatform() {
+function generatePlatform(y) {
+  let x = random(frameMargin, width - frameMargin - 100);
+
+  let type = random(["normal", "moving", "breaking"]);
+
+  platforms.push(new Platform(x, y, 100, 10, type));
+
+  highestPlatformY = y;
+}
+
+function updatePlatforms() {
   for (let i = 0; i < platforms.length; i++) {
     platforms[i].update();
-    platforms[i].display();
+  }
+}
+
+function normalPlatform() {
+  for (let i = 0; i < platforms.length; i++) {
+    if (
+      platforms[i].y >= frameTop &&
+      platforms[i].y + platforms[i].h <= height - frameBottom
+    ) {
+      platforms[i].display();
+    }
   }
 }
 
@@ -130,13 +186,12 @@ function platformCollision() {
     ) {
       playerY = platformY - playerSize / 2;
 
-      // move= autojump
-      if (isMoving === true) {
+      //breaking platform
+      if (platforms[i].type === "breaking") {
         velocityY = jumpForce;
-
-        if (platforms[i].type === "breaking") {
-          platforms.splice(i, 1);
-        }
+        platforms.splice(i, 1);
+      } else if (isMoving === true) {
+        velocityY = jumpForce;
       } else {
         velocityY = 0;
       }
@@ -169,13 +224,14 @@ class Platform {
     }
 
     rect(this.x, this.y, this.w, this.h);
+    //breaking platform dispkay
     if (this.type === "breaking") {
       stroke(40);
       strokeWeight(2);
 
-      line(this.x + 20, this.y, this.x + 25, this.y + 5);
+      line(this.x + 40, this.y, this.x + 45, this.y + 5);
 
-      line(this.x + 25, this.y + 5, this.x + 22, this.y + this.h);
+      line(this.x + 45, this.y + 5, this.x + 42, this.y + this.h);
     }
   }
   update() {
@@ -192,5 +248,99 @@ class Platform {
         this.speed = -2;
       }
     }
+  }
+}
+
+function verticalScrolling() {
+  if (playerY < scrollThreshold) {
+    let scrollDistance = scrollThreshold - playerY;
+
+    // Calculate score
+    score += scrollDistance;
+
+    playerY = scrollThreshold;
+
+    for (let i = 0; i < platforms.length; i++) {
+      platforms[i].y += scrollDistance;
+    }
+
+    highestPlatformY += scrollDistance;
+  }
+
+  // Generate new platforms above the frame
+  while (highestPlatformY > frameTop) {
+    let newY = highestPlatformY - random(90, 110);
+
+    generatePlatform(newY);
+  }
+
+  // Remove platforms below the frame
+  removePlatforms();
+}
+
+function removePlatforms() {
+  for (let i = platforms.length - 1; i >= 0; i--) {
+    if (platforms[i].y >= height - frameBottom) {
+      platforms.splice(i, 1);
+    }
+  }
+}
+
+function displayScore() {
+  noStroke();
+  fill(255);
+  textSize(16);
+
+  text("Score: " + floor(score), 20, 40);
+  text("HP: " + ceil(bossHP), 220, 40);
+}
+
+function updateBossHP() {
+  let stageScore = score - stageStartScore;
+
+  let damage = stageScore / damageRate;
+
+  bossHP = bossMaxHP - damage;
+
+  if (bossHP < 0) {
+    bossHP = 0;
+  }
+}
+
+function displayHPBar() {
+  let barX = 20;
+  let barY = 55;
+  let barWidth = width - frameMargin * 2;
+  let barHeight = 12;
+
+  // Calculate HP ratio
+  let hpRatio = bossHP / bossMaxHP;
+  let hpWidth = barWidth * hpRatio;
+
+  // Background bar
+  noStroke();
+  fill(50);
+  rect(barX, barY, barWidth, barHeight);
+
+  // Current HP
+  fill(220, 40, 50);
+  rect(barX, barY, hpWidth, barHeight);
+
+  // Bar outline
+  noFill();
+  stroke(255);
+  strokeWeight(1);
+  rect(barX, barY, barWidth, barHeight);
+}
+
+function stageTransition() {
+  if (bossHP <= 0 && currentStage < stageHP.length) {
+    currentStage += 1;
+
+    stageStartScore = score;
+
+    bossMaxHP = stageHP[currentStage - 1];
+
+    bossHP = bossMaxHP;
   }
 }
