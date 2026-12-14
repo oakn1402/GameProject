@@ -2,23 +2,13 @@
 // SECTION 01 - GLOBAL VARIABLES (OAK + E)
 // ==================================================
 
-// Player position, size and speed (OAK)
-let playerX = 200;
-let playerY = 450;
-let playerSize = 30;
-let previousPlayerY = playerY;
-let playerSpeed = 8;
+// Player object (OAK)
+let player;
 
 // Game frame (OAK)
 let frameMargin = 20;
 let frameTop = 80;
 let frameBottom = 80;
-
-// Player physics (OAK)
-let velocityY = 0;
-let gravity = 0.4;
-let jumpForce = -12;
-let isMoving = false;
 
 // Platform data (OAK)
 let platforms = [];
@@ -84,19 +74,18 @@ function draw() {
 }
 
 // 02.04 drawGameplay()
-// Run gameplay systems in order every playing frame. (OAK + E)
+// Run gameplay systems every frame.
 function drawGameplay() {
   // 1. Player and platform physics (OAK)
   updatePlatforms();
-  playerMovement();
-  playerBoundary();
-  playerGravity();
+  player.movement();
+  player.boundary();
+  player.applyGravity();
   platformCollision();
   verticalScrolling();
 
   // 2. Game over detection (SHARED)
-
-  if (playerY - playerSize / 2 >= height - frameBottom) {
+  if (player.y - player.size / 2 >= height - frameBottom) {
     gameState = "gameover";
     drawGameOverScreen();
     return;
@@ -113,7 +102,7 @@ function drawGameplay() {
   // 5. Gameplay display (OAK + E)
   gameFrame();
   normalPlatform();
-  character();
+  player.display();
 
   // 6. User interface (OAK)
   displayScore();
@@ -125,50 +114,63 @@ function drawGameplay() {
 // SECTION 03 - PLAYER CONTROL AND PHYSICS (OAK)
 // ==================================================
 
-// 03.01 playerMovement()
-// Move left or right using A/D or arrow keys.
-function playerMovement() {
-  isMoving = false;
+// Player Class (OAK)
+// Stores player properties and controls player behavior.
+class Player {
+  // 03.01 Player properties
+  constructor() {
+    this.x = 200;
+    this.y = 450;
+    this.size = 30;
+    this.previousY = this.y;
+    this.speed = 8;
 
-  // A/D or left/right arrow movement
-  if (keyIsDown(65) || keyIsDown(LEFT_ARROW)) {
-    playerX -= playerSpeed;
-    isMoving = true;
+    this.velocityY = 0;
+    this.gravity = 0.4;
+    this.jumpForce = -12;
+    this.isMoving = false;
   }
-  if (keyIsDown(68) || keyIsDown(RIGHT_ARROW)) {
-    playerX += playerSpeed;
-    isMoving = true;
+
+  // 03.02 Player movement
+  movement() {
+    this.isMoving = false;
+
+    if (keyIsDown(65) || keyIsDown(LEFT_ARROW)) {
+      this.x -= this.speed;
+      this.isMoving = true;
+    }
+
+    if (keyIsDown(68) || keyIsDown(RIGHT_ARROW)) {
+      this.x += this.speed;
+      this.isMoving = true;
+    }
   }
-}
 
-// 03.02 playerBoundary()
-// Keep the heart inside the left and right frame edges.
-function playerBoundary() {
-  // Left boundary
-  if (playerX < frameMargin + playerSize / 2) {
-    playerX = frameMargin + playerSize / 2;
+  // 03.03 Player boundary
+  boundary() {
+    if (this.x < frameMargin + this.size / 2) {
+      this.x = frameMargin + this.size / 2;
+    }
+
+    if (this.x > width - frameMargin - this.size / 2) {
+      this.x = width - frameMargin - this.size / 2;
+    }
   }
-  // Right boundary
-  if (playerX > width - frameMargin - playerSize / 2) {
-    playerX = width - frameMargin - playerSize / 2;
+
+  // 03.04 Player gravity
+  applyGravity() {
+    this.previousY = this.y;
+
+    this.velocityY += this.gravity;
+    this.y += this.velocityY;
   }
-}
 
-// 03.03 playerGravity()
-// Store the previous Y position, apply gravity and update Y.
-function playerGravity() {
-  previousPlayerY = playerY;
+  // 03.05 Player display (OAK + E)
+  display() {
+    let s = this.size / 7;
 
-  velocityY += gravity;
-  playerY += velocityY;
-}
-
-// 03.04 character()
-// Position and scale the pixel heart for gameplay. (OAK + E)
-function character() {
-  let s = playerSize / 7;
-
-  drawHeart(playerX - s * 3.5, playerY + playerSize / 2 - s * 6, s);
+    drawHeart(this.x - s * 3.5, this.y + this.size / 2 - s * 6, s);
+  }
 }
 
 // ==================================================
@@ -280,13 +282,13 @@ function normalPlatform() {
 }
 
 // 04.06 platformCollision()
-// Detect landing; bounce when moving or on a breaking platform.
+// Detect landing and control jumping.
 function platformCollision() {
-  let playerLeft = playerX - playerSize / 2;
-  let playerRight = playerX + playerSize / 2;
-  let playerBottom = playerY + playerSize / 2;
+  let playerLeft = player.x - player.size / 2;
+  let playerRight = player.x + player.size / 2;
+  let playerBottom = player.y + player.size / 2;
 
-  let previousBottom = previousPlayerY + playerSize / 2;
+  let previousBottom = player.previousY + player.size / 2;
 
   for (let i = 0; i < platforms.length; i++) {
     let platformX = platforms[i].x;
@@ -294,22 +296,22 @@ function platformCollision() {
     let platformRight = platformX + platforms[i].w;
 
     if (
-      velocityY > 0 &&
+      player.velocityY > 0 &&
       playerRight > platformX &&
       playerLeft < platformRight &&
       previousBottom <= platformY &&
       playerBottom >= platformY
     ) {
-      playerY = platformY - playerSize / 2;
+      player.y = platformY - player.size / 2;
 
       // Breaking platform
       if (platforms[i].type === "breaking") {
-        velocityY = jumpForce;
+        player.velocityY = player.jumpForce;
         platforms.splice(i, 1);
-      } else if (isMoving === true) {
-        velocityY = jumpForce;
+      } else if (player.isMoving === true) {
+        player.velocityY = player.jumpForce;
       } else {
-        velocityY = 0;
+        player.velocityY = 0;
       }
 
       break;
@@ -322,15 +324,15 @@ function platformCollision() {
 // ==================================================
 
 // 05.01 verticalScrolling()
-// Scroll platforms, accumulate score and generate new platforms.
+// Scroll platforms and accumulate score.
 function verticalScrolling() {
-  if (playerY < scrollThreshold) {
-    let scrollDistance = scrollThreshold - playerY;
+  if (player.y < scrollThreshold) {
+    let scrollDistance = scrollThreshold - player.y;
 
     // Calculate score
     score += scrollDistance;
 
-    playerY = scrollThreshold;
+    player.y = scrollThreshold;
 
     for (let i = 0; i < platforms.length; i++) {
       platforms[i].y += scrollDistance;
@@ -349,7 +351,6 @@ function verticalScrolling() {
   // Remove platforms below the frame
   removePlatforms();
 }
-
 // 05.02 removePlatforms()
 // Remove platforms below the frame, iterating backward.
 function removePlatforms() {
@@ -639,12 +640,8 @@ function mousePressed() {
 // 10.02 resetGame()
 // Reset the player, score, stage, animation and platforms. (OAK)
 function resetGame() {
-  // 1. Reset player
-  playerX = 200;
-  playerY = 450;
-  previousPlayerY = playerY;
-  velocityY = 0;
-  isMoving = false;
+  // 1. Create a new player object
+  player = new Player();
 
   // 2. Reset scrolling and score
   highestPlatformY = 480;
