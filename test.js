@@ -1,56 +1,57 @@
-//gobal
+// ==================================================
+// SECTION 01 - GLOBAL VARIABLES (OAK + E)
+// ==================================================
 
+// Player position, size and speed (OAK)
 let playerX = 200;
 let playerY = 450;
 let playerSize = 30;
 let previousPlayerY = playerY;
-
 let playerSpeed = 8;
-//frame
+
+// Game frame (OAK)
 let frameMargin = 20;
 let frameTop = 80;
 let frameBottom = 80;
 
-// player control
+// Player physics (OAK)
 let velocityY = 0;
 let gravity = 0.4;
 let jumpForce = -12;
 let isMoving = false;
 
-// Platform data
+// Platform data (OAK)
 let platforms = [];
 
-// Scrolling
+// Scrolling and score (OAK)
 let scrollThreshold = 220;
 let highestPlatformY = 480;
-
-// Score
 let score = 0;
 
-// Boss HP
+// Boss HP and stage (OAK)
 let bossMaxHP = 100;
 let bossHP = bossMaxHP;
 let stageStartScore = 0;
-let damageRate = 1;
-
-// Stage System (OAK)
+let damageRate = 4;
 let currentStage = 1;
 let stageHP = [100, 150, 200, 250, 300];
-
 let stageNames = ["TORIEL", "PAPYRUS", "UNDYNE", "ASGORE", "SANS"];
 
-// Game State (E)
+// Game state (E)
 let gameState = "start";
 
-// Boss Images (E)
+// Boss images and animation (E)
 let bossImages = [];
-
-// Boss Animation (E)
 let bossY = 300;
 let bossSpeed = 0.3;
 let bossDirection = 1;
 
-//======================================================
+// ==================================================
+// SECTION 02 - MAIN GAME SYSTEM (OAK + E)
+// ==================================================
+
+// 02.01 preload()
+// Load the five boss images before setup. (E)
 function preload() {
   bossImages[0] = loadImage("assets/boss1.png");
   bossImages[1] = loadImage("assets/boss2.png");
@@ -59,13 +60,15 @@ function preload() {
   bossImages[4] = loadImage("assets/boss5.png");
 }
 
-//======================================================
+// 02.02 setup()
+// Create the game canvas once.
 function setup() {
   createCanvas(400, 600);
   console.log("Game started!");
 }
 
-//======================================================
+// 02.03 draw()
+// Choose the current screen using gameState.
 function draw() {
   background(0);
 
@@ -80,8 +83,8 @@ function draw() {
   }
 }
 
-//======================================================
-
+// 02.04 drawGameplay()
+// Run gameplay systems in order every playing frame. (OAK + E)
 function drawGameplay() {
   // 1. Player and platform physics (OAK)
   updatePlatforms();
@@ -107,7 +110,7 @@ function drawGameplay() {
   updateBoss();
   drawBoss();
 
-  // 5. Gameplay display (OAK +E)
+  // 5. Gameplay display (OAK + E)
   gameFrame();
   normalPlatform();
   character();
@@ -118,17 +121,16 @@ function drawGameplay() {
   displayStageName();
 }
 
-//======================================================
-function character() {
-  let s = playerSize / 7;
+// ==================================================
+// SECTION 03 - PLAYER CONTROL AND PHYSICS (OAK)
+// ==================================================
 
-  drawHeart(playerX - s * 3.5, playerY + playerSize / 2 - s * 6, s);
-}
-
+// 03.01 playerMovement()
+// Move left or right using A/D or arrow keys.
 function playerMovement() {
   isMoving = false;
 
-  //AD <> movement
+  // A/D or left/right arrow movement
   if (keyIsDown(65) || keyIsDown(LEFT_ARROW)) {
     playerX -= playerSpeed;
     isMoving = true;
@@ -139,17 +141,42 @@ function playerMovement() {
   }
 }
 
+// 03.02 playerBoundary()
+// Keep the heart inside the left and right frame edges.
 function playerBoundary() {
-  //left boundary
+  // Left boundary
   if (playerX < frameMargin + playerSize / 2) {
     playerX = frameMargin + playerSize / 2;
   }
-  //right boundary
+  // Right boundary
   if (playerX > width - frameMargin - playerSize / 2) {
     playerX = width - frameMargin - playerSize / 2;
   }
 }
 
+// 03.03 playerGravity()
+// Store the previous Y position, apply gravity and update Y.
+function playerGravity() {
+  previousPlayerY = playerY;
+
+  velocityY += gravity;
+  playerY += velocityY;
+}
+
+// 03.04 character()
+// Position and scale the pixel heart for gameplay. (OAK + E)
+function character() {
+  let s = playerSize / 7;
+
+  drawHeart(playerX - s * 3.5, playerY + playerSize / 2 - s * 6, s);
+}
+
+// ==================================================
+// SECTION 04 - GAME FRAME AND PLATFORMS (OAK)
+// ==================================================
+
+// 04.01 gameFrame()
+// Draw the boundary of the gameplay area.
 function gameFrame() {
   noFill();
   stroke(225);
@@ -164,13 +191,63 @@ function gameFrame() {
   );
 }
 
-function playerGravity() {
-  previousPlayerY = playerY;
+// 04.02 Platform (class)
+// Class: store platform data, draw each type and update moving platforms.
+class Platform {
+  // Initialize one platform object.
+  constructor(x, y, w, h, type) {
+    this.x = x;
+    this.y = y;
+    this.w = w;
+    this.h = h;
 
-  velocityY += gravity;
-  playerY += velocityY;
+    this.type = type;
+    this.speed = 2;
+  }
+
+  // Draw the platform according to its type.
+  display() {
+    noStroke();
+
+    if (this.type === "moving") {
+      fill(174, 118, 237);
+    } else if (this.type === "breaking") {
+      fill(130);
+    } else {
+      fill(255);
+    }
+
+    rect(this.x, this.y, this.w, this.h);
+    // Breaking platform display
+    if (this.type === "breaking") {
+      stroke(40);
+      strokeWeight(2);
+
+      line(this.x + 40, this.y, this.x + 45, this.y + 5);
+
+      line(this.x + 45, this.y + 5, this.x + 42, this.y + this.h);
+    }
+  }
+  // Move a moving platform and reverse direction at the frame edges.
+  update() {
+    if (this.type === "moving") {
+      this.x += this.speed;
+
+      if (this.x <= frameMargin) {
+        this.x = frameMargin;
+        this.speed = 4;
+      }
+
+      if (this.x >= width - frameMargin - this.w) {
+        this.x = width - frameMargin - this.w;
+        this.speed = -4;
+      }
+    }
+  }
 }
 
+// 04.03 generatePlatform()
+// Create a platform with a random X position and type.
 function generatePlatform(y) {
   let x = random(frameMargin, width - frameMargin - 100);
 
@@ -181,12 +258,16 @@ function generatePlatform(y) {
   highestPlatformY = y;
 }
 
+// 04.04 updatePlatforms()
+// Update every platform in the array.
 function updatePlatforms() {
   for (let i = 0; i < platforms.length; i++) {
     platforms[i].update();
   }
 }
 
+// 04.05 normalPlatform()
+// Display all platform types within the frame.
 function normalPlatform() {
   for (let i = 0; i < platforms.length; i++) {
     if (
@@ -198,6 +279,8 @@ function normalPlatform() {
   }
 }
 
+// 04.06 platformCollision()
+// Detect landing; bounce when moving or on a breaking platform.
 function platformCollision() {
   let playerLeft = playerX - playerSize / 2;
   let playerRight = playerX + playerSize / 2;
@@ -219,7 +302,7 @@ function platformCollision() {
     ) {
       playerY = platformY - playerSize / 2;
 
-      //breaking platform
+      // Breaking platform
       if (platforms[i].type === "breaking") {
         velocityY = jumpForce;
         platforms.splice(i, 1);
@@ -234,56 +317,12 @@ function platformCollision() {
   }
 }
 
-class Platform {
-  constructor(x, y, w, h, type) {
-    this.x = x;
-    this.y = y;
-    this.w = w;
-    this.h = h;
+// ==================================================
+// SECTION 05 - SCROLLING AND SCORE (OAK)
+// ==================================================
 
-    this.type = type;
-    this.speed = 2;
-  }
-
-  display() {
-    noStroke();
-
-    if (this.type === "moving") {
-      fill(174, 118, 237);
-    } else if (this.type === "breaking") {
-      fill(130);
-    } else {
-      fill(255);
-    }
-
-    rect(this.x, this.y, this.w, this.h);
-    //breaking platform dispkay
-    if (this.type === "breaking") {
-      stroke(40);
-      strokeWeight(2);
-
-      line(this.x + 40, this.y, this.x + 45, this.y + 5);
-
-      line(this.x + 45, this.y + 5, this.x + 42, this.y + this.h);
-    }
-  }
-  update() {
-    if (this.type === "moving") {
-      this.x += this.speed;
-
-      if (this.x <= frameMargin) {
-        this.x = frameMargin;
-        this.speed = 4;
-      }
-
-      if (this.x >= width - frameMargin - this.w) {
-        this.x = width - frameMargin - this.w;
-        this.speed = -4;
-      }
-    }
-  }
-}
-
+// 05.01 verticalScrolling()
+// Scroll platforms, accumulate score and generate new platforms.
 function verticalScrolling() {
   if (playerY < scrollThreshold) {
     let scrollDistance = scrollThreshold - playerY;
@@ -311,6 +350,8 @@ function verticalScrolling() {
   removePlatforms();
 }
 
+// 05.02 removePlatforms()
+// Remove platforms below the frame, iterating backward.
 function removePlatforms() {
   for (let i = platforms.length - 1; i >= 0; i--) {
     if (platforms[i].y >= height - frameBottom) {
@@ -319,16 +360,12 @@ function removePlatforms() {
   }
 }
 
-function displayScore() {
-  noStroke();
-  fill(255);
-  textSize(16);
-  textAlign(LEFT, BASELINE);
+// ==================================================
+// SECTION 06 - BOSS HP AND STAGE SYSTEM (OAK)
+// ==================================================
 
-  text("Score: " + floor(score), 20, 40);
-  text("HP: " + ceil(bossHP), 220, 40);
-}
-
+// 06.01 updateBossHP()
+// Calculate boss HP from the score gained in the current stage.
 function updateBossHP() {
   let stageScore = score - stageStartScore;
 
@@ -341,6 +378,42 @@ function updateBossHP() {
   }
 }
 
+// 06.02 stageTransition()
+// Advance to the next boss or set the victory state.
+function stageTransition() {
+  if (bossHP <= 0) {
+    if (currentStage < stageHP.length) {
+      currentStage += 1;
+
+      stageStartScore = score;
+
+      bossMaxHP = stageHP[currentStage - 1];
+
+      bossHP = bossMaxHP;
+    } else {
+      gameState = "victory";
+    }
+  }
+}
+
+// ==================================================
+// SECTION 07 - GAMEPLAY USER INTERFACE (OAK)
+// ==================================================
+
+// 07.01 displayScore()
+// Display the total score and current boss HP.
+function displayScore() {
+  noStroke();
+  fill(255);
+  textSize(16);
+  textAlign(LEFT, BASELINE);
+
+  text("Score: " + floor(score), 20, 40);
+  text("HP: " + ceil(bossHP), 220, 40);
+}
+
+// 07.02 displayHPBar()
+// Draw the HP bar using the remaining HP ratio.
 function displayHPBar() {
   let barX = 20;
   let barY = 55;
@@ -367,26 +440,29 @@ function displayHPBar() {
   rect(barX, barY, barWidth, barHeight);
 }
 
-function stageTransition() {
-  if (bossHP <= 0) {
-    if (currentStage < stageHP.length) {
-      currentStage += 1;
+// 07.03 displayStageName()
+// Display the current stage number and boss name.
+function displayStageName() {
+  noStroke();
+  textAlign(CENTER, CENTER);
 
-      stageStartScore = score;
+  // Stage number
+  fill(150);
+  textSize(12);
+  text("STAGE " + currentStage, width / 2, 545);
 
-      bossMaxHP = stageHP[currentStage - 1];
-
-      bossHP = bossMaxHP;
-    } else {
-      gameState = "victory";
-    }
-  }
+  // Boss name
+  fill(255);
+  textSize(24);
+  text(stageNames[currentStage - 1], width / 2, 570);
 }
 
 // ==================================================
-// PIXEL HEART DESIGN (E)
+// SECTION 08 - CHARACTER ART AND ANIMATION (E)
 // ==================================================
 
+// 08.01 drawHeart()
+// Draw a scalable red pixel heart from rectangles.
 function drawHeart(x, y, s) {
   noStroke();
   fill(255, 0, 0);
@@ -400,7 +476,8 @@ function drawHeart(x, y, s) {
   rect(x + s * 3, y + s * 5, s, s);
 }
 
-// Boss Character (E)
+// 08.02 drawBoss()
+// Draw the current boss image behind gameplay.
 function drawBoss() {
   push();
 
@@ -418,7 +495,8 @@ function drawBoss() {
   pop();
 }
 
-// Boss Animation (E)
+// 08.03 updateBoss()
+// Animate the boss moving gently up and down.
 function updateBoss() {
   bossY += bossSpeed * bossDirection;
 
@@ -432,9 +510,11 @@ function updateBoss() {
 }
 
 // ==================================================
-// START SCREEN (E)
+// SECTION 09 - GAME SCREENS (OAK + E)
 // ==================================================
 
+// 09.01 drawStartScreen()
+// Draw the title, heart and START button. (E)
 function drawStartScreen() {
   background(0);
 
@@ -463,30 +543,8 @@ function drawStartScreen() {
   text("START", width / 2, 490);
 }
 
-// ==================================================
-// START BUTTON (E)
-// ==================================================
-
-// ==================================================
-// START AND REPLAY BUTTON (OAK + E)
-// ==================================================
-
-function mousePressed() {
-  if (mouseX >= 90 && mouseX <= 310 && mouseY >= 460 && mouseY <= 520) {
-    if (
-      gameState === "start" ||
-      gameState === "gameover" ||
-      gameState === "victory"
-    ) {
-      resetGame();
-    }
-  }
-}
-
-// ==================================================
-// GAME OVER SCREEN (E)
-// ==================================================
-
+// 09.02 drawGameOverScreen()
+// Show the losing screen, final score and REPLAY button. (E)
 function drawGameOverScreen() {
   background(0);
 
@@ -521,10 +579,65 @@ function drawGameOverScreen() {
   text("REPLAY", width / 2, 490);
 }
 
+// 09.03 drawVictoryScreen()
+// Show the winning screen, final score and REPLAY button. (OAK)
+function drawVictoryScreen() {
+  background(0);
+
+  // Victory title
+  noStroke();
+  fill(255);
+  textAlign(CENTER, CENTER);
+  textSize(46);
+  text("YOU WIN!", width / 2, 130);
+
+  textSize(15);
+  text("ALL BOSSES DEFEATED", width / 2, 170);
+
+  // Red pixel heart
+  drawHeart(144, 210, 16);
+
+  // Final score
+  fill(255);
+  textSize(22);
+  text("FINAL SCORE", width / 2, 350);
+
+  textSize(36);
+  text(floor(score), width / 2, 395);
+
+  // Replay button
+  noFill();
+  stroke(255);
+  strokeWeight(2);
+  rect(90, 460, 220, 60);
+
+  // Replay button text
+  noStroke();
+  fill(255);
+  textSize(28);
+  text("REPLAY", width / 2, 490);
+}
+
 // ==================================================
-// RESET GAME SYSTEM (OAK)
+// SECTION 10 - START, REPLAY AND RESET (OAK + E)
 // ==================================================
 
+// 10.01 mousePressed()
+// Detect START or REPLAY clicks on the three menu screens. (OAK + E)
+function mousePressed() {
+  if (mouseX >= 90 && mouseX <= 310 && mouseY >= 460 && mouseY <= 520) {
+    if (
+      gameState === "start" ||
+      gameState === "gameover" ||
+      gameState === "victory"
+    ) {
+      resetGame();
+    }
+  }
+}
+
+// 10.02 resetGame()
+// Reset the player, score, stage, animation and platforms. (OAK)
 function resetGame() {
   // 1. Reset player
   playerX = 200;
@@ -563,61 +676,4 @@ function resetGame() {
 
   // 6. Start gameplay
   gameState = "playing";
-}
-
-// Stage Name Display (OAK)
-function displayStageName() {
-  noStroke();
-  textAlign(CENTER, CENTER);
-
-  // Stage number
-  fill(150);
-  textSize(12);
-  text("STAGE " + currentStage, width / 2, 545);
-
-  // Boss name
-  fill(255);
-  textSize(24);
-  text(stageNames[currentStage - 1], width / 2, 570);
-}
-
-// ==================================================
-// VICTORY SCREEN (OAK)
-// ==================================================
-
-function drawVictoryScreen() {
-  background(0);
-
-  // Victory title
-  noStroke();
-  fill(255);
-  textAlign(CENTER, CENTER);
-  textSize(46);
-  text("YOU WIN!", width / 2, 130);
-
-  textSize(15);
-  text("ALL BOSSES DEFEATED", width / 2, 170);
-
-  // Red pixel heart
-  drawHeart(144, 210, 16);
-
-  // Final score
-  fill(255);
-  textSize(22);
-  text("FINAL SCORE", width / 2, 350);
-
-  textSize(36);
-  text(floor(score), width / 2, 395);
-
-  // Replay button
-  noFill();
-  stroke(255);
-  strokeWeight(2);
-  rect(90, 460, 220, 60);
-
-  // Replay button text
-  noStroke();
-  fill(255);
-  textSize(28);
-  text("REPLAY", width / 2, 490);
 }
