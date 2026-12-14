@@ -1,3 +1,5 @@
+//gobal
+
 let playerX = 200;
 let playerY = 450;
 let playerSize = 30;
@@ -52,38 +54,39 @@ function setup() {
 }
 
 /////////////////////////////////////////////////////////////////
-function draw() {
-  // background color
-  background(0);
 
-  // frame(Margin)
+function draw() {
+  // 1. Background and Game Frame
+  background(0);
   gameFrame();
 
-  // Update platforms
+  // 2. Platform Movement
   updatePlatforms();
-  //platform
-  normalPlatform();
 
-  // player control
+  // 3. Player Control and Physics
   playerMovement();
   playerBoundary();
-  //gravity
   playerGravity();
 
-  //check collision
+  // 4. Collision Detection
   platformCollision();
-  //scrolling
+
+  // 5. Scrolling and Score System
   verticalScrolling();
 
-  //draw player
+  // 6. Boss HP and Stage System
+  updateBossHP();
+  stageTransition();
+
+  // 7. Gameplay Display
+  normalPlatform();
   character();
 
-  //score
+  // 8. User Interface (UI)
   displayScore();
-  updateBossHP();
   displayHPBar();
-  stageTransition();
 }
+
 /////////////////////////////////////////////////////////////
 function character() {
   noStroke();
@@ -240,12 +243,12 @@ class Platform {
 
       if (this.x <= frameMargin) {
         this.x = frameMargin;
-        this.speed = 2;
+        this.speed = 4;
       }
 
       if (this.x >= width - frameMargin - this.w) {
         this.x = width - frameMargin - this.w;
-        this.speed = -2;
+        this.speed = -4;
       }
     }
   }
@@ -293,6 +296,7 @@ function displayScore() {
 
   text("Score: " + floor(score), 20, 40);
   text("HP: " + ceil(bossHP), 220, 40);
+  text("Stage: " + currentStage, 20, 545);
 }
 
 function updateBossHP() {
